@@ -11,10 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+
       - name: Install dev tools
         run: uv sync --only-group dev
+
       - name: Ruff check
         run: uv run --no-sync ruff check .
+
       - name: Ruff format check
         run: uv run --no-sync ruff format --check .
 
@@ -23,7 +26,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+
       - name: Install test dependencies
         run: uv sync --only-group dev --only-group data-tools
+
+      - name: Install project package
+        run: uv pip install --no-deps -e .
+
+      - name: Verify package import
+        run: uv run --no-sync python -c "import traffic_intelligence_system"
+
       - name: Run tests
         run: uv run --no-sync pytest

@@ -1,0 +1,18 @@
+classes: [car, van, bus, others, person]
+
+paths: 
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+
+sources:
+  ua_detrac:
+    layout: split-first
+    splits: [train, test]
+    prefix: ua
+    class_map: {0: 0, 1: 1, 2: 2, 3: 3}
+  citypersons:
+    layout: type-first
+    splits: [train, val]
+    prefix: city
+    class_map: {4: 4}
