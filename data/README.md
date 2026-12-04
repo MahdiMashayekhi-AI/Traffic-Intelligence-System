@@ -31,7 +31,13 @@ data/
 ├── raw/
 │   ├── ua_detrac/       # split-first layout: train/{images,labels}, test/{images,labels}
 │   └── citypersons/     # type-first layout: images/{train,val,test}, labels/{train,val}
-├── interim/             # (planned) intermediate artifacts from conversion/preprocessing
+├── interim/             # generated labels only; images remain in raw/
+│   ├── ua_detrac/
+│   │   ├── train/       # ua__<relative_stem>.txt
+│   │   └── test/
+│   └── citypersons/
+│       ├── train/       # city__<relative_stem>.txt
+│       └── val/
 ├── processed/           # (planned) traffic_v1 dataset prepared for training/evaluation
 │   ├── train/
 │   ├── test/
@@ -40,11 +46,34 @@ data/
 ```
 
 - `raw/`: Downloaded datasets and their initial annotations. **Must not be modified or overwritten.** In this project, the UA-DETRAC class mapping described below was applied within this directory.
-- `interim/`: Planned directory for intermediate artifacts created during conversion, validation, or preprocessing. Not yet populated.
+- `interim/`: Generated YOLO labels under `<source>/<split>/`, using the shared class schema in `configs/data.yaml`. Images are read from `raw/`; they are not copied into `interim/`.
 - `processed/`: Planned directory for dataset files prepared for model training and evaluation. The `traffic_v1` dataset is planned here but does not yet exist.
 - `manifests/`: Planned directory for metadata describing dataset files, splits, class mappings, and processing provenance.
 
-Directories marked **(planned)** do not yet exist on disk; only `data/raw/` contains downloaded data.
+The processed `traffic_v1` dataset and manifests remain planned outputs; the interim pipeline does not create them.
+
+## Build interim labels
+
+Run from the repository root using the project's prepared `uv` environment:
+
+```powershell
+uv run --no-sync python scripts/build_interim.py --source all
+```
+
+The default configuration is [`configs/data.yaml`](../configs/data.yaml). It defines the shared class IDs and mappings from the current raw labels:
+
+| Source | Splits | Raw ID to interim ID | Filename prefix |
+|---|---|---|---|
+| UA-DETRAC | `train`, `test` | `0: 0`, `1: 1`, `2: 2`, `3: 3` | `ua__` |
+| CityPersons | `train`, `val` | `4: 4` | `city__` |
+
+The shared classes are `0: car`, `1: van`, `2: bus`, `3: others`, and `4: person`. Conversion preserves empty label files, rejects unknown class IDs and filename collisions, and checks label-file counts and per-class instance counts against the mapped raw counts for each converted split.
+
+Output names use the source prefix and the label's relative path without its extension, with `/` replaced by `__`. For example, `city_name/frame.txt` becomes `city__city_name__frame.txt`. Labels are written directly into each interim split directory, without an additional `labels/` subdirectory.
+
+Use `--source ua_detrac` or `--source citypersons` to build one source, or `--config <path>` for another configuration. Existing selected output splits cause the command to fail unless `--overwrite` is supplied; that flag deletes and rebuilds those split directories. Raw data is left unchanged. A missing raw label directory produces a warning and the split is skipped, so check the output for skipped splits even if the command succeeds.
+
+See [`docs/data/README.md`](../docs/data/README.md) for audit and sample visualization commands.
 
 ## Lineage
 
@@ -81,7 +110,9 @@ Verified raw label class IDs (`count_instances` on `data/raw/citypersons/labels/
 - `train`: `{4: 20974}`
 - `val`: `{4: 4153}`
 
-The raw labels use class ID `4`, while `data/raw/citypersons/data.yaml` declares `names: {0: person}`. The legacy script (not in the repo) `scratch/old_scripts/ped_change_dataset_class.py` explains the discrepancy: it rewrites every label's class to `"4"`. The raw class-ID `4` must therefore be remapped to `0` (`person`) when building the `traffic_v1` dataset.
+The raw labels use class ID `4`, while `data/raw/citypersons/data.yaml` declares `names: {0: person}`. The legacy script (not in the repo) `scratch/old_scripts/ped_change_dataset_class.py` explains the discrepancy: it rewrites every label's class to `"4"`. The interim pipeline retains class ID `4` (`person`) through the mapping `{4: 4}` in `configs/data.yaml`, consistent with the shared five-class schema. The raw YAML is not rewritten.
+
+Only CityPersons `train` and `val` are configured for conversion. Its unlabeled `test` images remain in `raw/` and are excluded from the interim build.
 
 Verified instance counts (raw labels): train 20,974 person instances; val 4,153 person instances.
 
