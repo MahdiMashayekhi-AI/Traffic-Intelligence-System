@@ -11,8 +11,27 @@ sources:
     splits: [train, test]
     prefix: ua
     class_map: {0: 0, 1: 1, 2: 2, 3: 3}
+    
+    split_policy:
+      train_from: train
+      test_from: test
+      val_n_splits: 7
+
   citypersons:
     layout: type-first
     splits: [train, val]
     prefix: city
     class_map: {4: 4}
+
+    split_policy:
+      train_from: train
+      test_from: val
+      val_n_splits: 6
+
+split:
+  seed: 42
+  manifest: data/manifests/group_splits_v1.csv
+  rare_class_priority: [others, bus, van, person, car]
+
+dataset:
+  name: traffic_v1

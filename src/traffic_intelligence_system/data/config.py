@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 from yaml import safe_load
@@ -8,20 +9,30 @@ REQUIRED_SOURCE_KEYS = ("layout", "splits", "prefix", "class_map")
 
 def load_data_config(path: Path | str) -> dict:
     with open(path, mode="r", encoding="utf-8") as f:
-        data = safe_load(f)
+        config = safe_load(f)
 
-    if not isinstance(data, dict):
-        raise ValueError(f"Invalid data config file: {path}")
+    if not isinstance(config, dict):
+        raise ValueError(f"Invalid config file: {path}")
 
     for top_key in ("classes", "paths", "sources"):
-        if top_key not in data:
-            raise ValueError(f"Missing '{top_key}' key in data config file: {path}")
+        if top_key not in config:
+            raise ValueError(f"Missing '{top_key}' key in config file: {path}")
 
-    classes = data["classes"]
+    classes = config["classes"]
     if not isinstance(classes, list) or not classes:
         raise ValueError(f"'classes' must be a non-empty list in {path}")
 
-    sources = data["sources"]
+    for class_name in classes:
+        if not isinstance(class_name, str):
+            raise ValueError(f"'classes' must be a list of strings in {path}")
+
+        if class_name == "":
+            raise ValueError(f"'classes' must be a list of strings in {path}")
+
+    if len(set(classes)) != len(classes):
+        raise ValueError(f"'classes' must be a list of unique strings in {path}")
+
+    sources = config["sources"]
     if not isinstance(sources, dict) or not sources:
         raise ValueError(f"'sources' must be a non-empty mapping in {path}")
 
@@ -109,4 +120,92 @@ def load_data_config(path: Path | str) -> dict:
 
         source_config["class_map"] = normalized_class_map
 
-    return data
+    validate_split_config(config)
+
+    return config
+
+
+def validate_split_config(config: dict) -> None:
+    if "split" not in config:
+        raise ValueError("Missing 'split' key in config.")
+
+    if "dataset" not in config:
+        raise ValueError("Missing 'dataset' key in config.")
+
+    split = config.get("split")
+    dataset = config.get("dataset")
+
+    if not isinstance(split, dict):
+        raise ValueError("'split' must be a mapping.")
+
+    if not isinstance(dataset, dict):
+        raise ValueError("'dataset' must be a mapping.")
+
+    if type(split.get("seed")) is not int:
+        raise ValueError("Seed must be an integer.")
+
+    if not isinstance(split.get("manifest"), str) or not split.get("manifest").strip():
+        raise ValueError("Manifest must be a non-empty string.")
+
+    class_name = config.get("classes")
+
+    rare_class_priority = split.get("rare_class_priority")
+
+    if not isinstance(rare_class_priority, list) or not rare_class_priority:
+        raise ValueError("rare_class_priority must be a non-empty list.")
+
+    for rare_concept in rare_class_priority:
+        if not isinstance(rare_concept, str) or not rare_concept.strip():
+            raise ValueError("rare_class_priority must be a list of non-empty strings.")
+
+    if sorted(class_name) != sorted(rare_class_priority):
+        raise ValueError(
+            "rare_class_priority must be a permutation of the final class list."
+        )
+
+    dataset_name = dataset.get("name")
+    if not isinstance(dataset_name, str) or not dataset_name.strip():
+        raise ValueError("Dataset name must be a non-empty string.")
+
+    if not re.fullmatch(r"[a-zA-Z0-9_-]+", dataset_name):
+        raise ValueError(
+            "Dataset name must be a valid string containing only letters, numbers, "
+            "underscores, and hyphens."
+        )
+
+    for source_name, source_config in config["sources"].items():
+        if (
+            not isinstance(source_config.get("split_policy"), dict)
+            or len(source_config.get("split_policy")) <= 0
+        ):
+            raise ValueError(
+                f"Source '{source_name}' must have a valid 'split_policy' value."
+            )
+
+        splits = source_config.get("splits")
+        split_policy = source_config.get("split_policy")
+
+        if split_policy.get("train_from") not in splits:
+            raise ValueError(
+                f"Source '{source_name}' must have a valid 'train_from' value."
+            )
+
+        if split_policy.get("test_from") not in splits:
+            raise ValueError(
+                f"Source '{source_name}' must have a valid 'test_from' value."
+            )
+
+        if split_policy.get("train_from") == split_policy.get("test_from"):
+            raise ValueError(
+                f"Source '{source_name}' has the same 'train_from' "
+                "and 'test_from' values."
+            )
+
+        if (
+            type(split_policy.get("val_n_splits")) is not int
+            or split_policy["val_n_splits"] < 2
+        ):
+            raise ValueError(
+                f"Source '{source_name}' has an invalid 'val_n_splits' value. "
+                "It must be an integer >= 2."
+            )

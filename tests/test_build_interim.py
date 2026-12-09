@@ -52,6 +52,27 @@ def project(tmp_path: Path) -> Path:
             },
         },
     }
+    config["split"] = {
+        "seed": 42,
+        "manifest": "data/manifests/group_splits_v1.csv",
+        "rare_class_priority": ["others", "bus", "van", "person", "car"],
+    }
+
+    config["dataset"] = {
+        "name": "traffic_v1",
+    }
+
+    config["sources"]["ua_detrac"]["split_policy"] = {
+        "train_from": "train",
+        "test_from": "test",
+        "val_n_splits": 7,
+    }
+
+    config["sources"]["citypersons"]["split_policy"] = {
+        "train_from": "train",
+        "test_from": "val",
+        "val_n_splits": 6,
+    }
     # JSON is a valid subset of YAML; no test-only YAML dependency needed.
     _write(tmp_path / "configs/data.yaml", json.dumps(config))
     raw = tmp_path / "data/raw"
