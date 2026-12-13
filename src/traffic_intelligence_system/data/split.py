@@ -2,6 +2,7 @@ from pathlib import Path
 
 import numpy as np
 from sklearn.model_selection import StratifiedGroupKFold
+from tqdm import tqdm
 
 from traffic_intelligence_system.data.grouping import group_id_from_unique_stem
 from traffic_intelligence_system.data.yolo_io import read_label_file
@@ -69,7 +70,13 @@ def make_group_splits(
         if not label_files:
             raise ValueError(f"{interim_dir}: no label files found")
 
-        for label in label_files:
+        for label in tqdm(
+            label_files,
+            desc=f"{source_name}/{raw_split}",
+            unit="file",
+            ncols=90,
+            colour="cyan",
+        ):
             unique_stem = label.stem
             group_id = group_id_from_unique_stem(unique_stem, prefix_to_source)
             boxes, errors = read_label_file(label)
