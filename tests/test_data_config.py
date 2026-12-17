@@ -6,8 +6,8 @@ import yaml
 from traffic_intelligence_system.data.config import load_data_config
 
 
-def make_config(**overrides):
-    config = {
+def make_config() -> dict:
+    return {
         "classes": ["car", "van", "bus", "others", "person"],
         "paths": {},
         "sources": {
@@ -16,11 +16,22 @@ def make_config(**overrides):
                 "splits": ["train", "val"],
                 "prefix": "city",
                 "class_map": {4: 4},
-            }
+                "split_policy": {
+                    "train_from": "train",
+                    "test_from": "val",
+                    "val_n_splits": 6,
+                },
+            },
+        },
+        "split": {
+            "seed": 42,
+            "manifest": "data/manifests/group_splits_v1.csv",
+            "rare_class_priority": ["others", "bus", "van", "person", "car"],
+        },
+        "dataset": {
+            "name": "traffic_v1",
         },
     }
-    config.update(overrides)
-    return config
 
 
 def test_load_data_config(tmp_path: Path) -> None:
